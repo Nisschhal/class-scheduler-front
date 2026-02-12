@@ -11,6 +11,7 @@ import {
   Users,
   MapPin,
   LayoutDashboard,
+  User,
 } from "lucide-react"
 import { toast } from "sonner"
 import ResourcesManagement from "./components/resources/ResourcesManagement"
@@ -79,12 +80,17 @@ export default function App() {
       }
     }
   }
-
-  const handleRowClick = (classId: string) => {
+  // In App.tsx
+  const handleRowClick = (classId: string, session?: any) => {
+    // optional session param
     const found = classes.find((c) => c._id === classId)
     if (found) {
       setSelectedClass(found)
-      setSelectedInstance(null)
+
+      // If we have a specific session (we'll pass it from ListView), use it
+      // Otherwise fall back to series-level (null)
+      setSelectedInstance(session || null)
+
       setIsDetailsModalOpen(true)
     }
   }
@@ -329,13 +335,57 @@ export default function App() {
                       height="70vh"
                       allDaySlot={false}
                       slotMinTime="06:00:00"
+                      slotMaxTime="23:00:00" // ← optional: limit visible hours
                       eventClick={handleEventClick}
                       eventDidMount={(info) => {
+                        // Dim past events
                         const eventDate = new Date(info.event.startStr)
                         if (eventDate < new Date()) {
                           info.el.style.opacity = "0.5"
                           info.el.style.filter = "grayscale(50%)"
                         }
+                      }}
+                      // ── CUSTOM EVENT RENDERING ──────────────────────────────────────────────
+                      eventContent={(arg) => {
+                        const { event } = arg
+                        const instructor =
+                          event.extendedProps.instructor || "Unknown"
+                        const room = event.extendedProps.room || "Unknown"
+
+                        return (
+                          <div className=" text-xs overflow-hidden">
+                            {/* Title in bold */}
+                            <div className="font-bold truncate">
+                              {event.title}
+                            </div>
+
+                            {/* Instructor & Room */}
+                            <div className="text-indigo-100 flex items-center gap-1 truncate">
+                              <User size={10} /> {instructor}
+                            </div>
+                            <div className="text-indigo-100 flex items-center gap-1 truncate">
+                              <MapPin size={10} /> {room}
+                            </div>
+
+                            {/* Time */}
+                            <div className="text-indigo-200 mt-0.5">
+                              {format(event.start!, "h:mm a")} –{" "}
+                              {format(event.end!, "h:mm a")}
+                            </div>
+                          </div>
+                        )
+                      }}
+                      // ── BETTER STYLING ──────────────────────────────────────────────────────
+                      eventClassNames={(arg) => {
+                        const isPast = new Date(arg.event.start!) < new Date()
+                        return isPast ? ["opacity-60", "grayscale"] : []
+                      }}
+                      // Optional: nicer slot styling
+                      slotLabelFormat={{
+                        hour: "numeric",
+                        minute: "2-digit",
+                        omitZeroMinute: false,
+                        meridiem: "short",
                       }}
                     />
                   ) : (

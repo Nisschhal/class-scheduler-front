@@ -7,6 +7,8 @@ import {
   Trash2,
   Edit3,
   CheckCircle,
+  TrashIcon,
+  EditIcon,
 } from "lucide-react"
 import { format, parseISO } from "date-fns"
 
@@ -138,59 +140,56 @@ export default function ClassDetailsModal({
             </div>
           )}
 
-          <div className="pt-6 space-y-4 border-t border-slate-100">
+          <div className="pt-6 space-y-6 border-t border-slate-100">
+            {/* Primary "Got it" button – always at top */}
             <button
               onClick={onClose}
-              className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-semibold shadow-lg transition-all flex items-center justify-center gap-2"
+              className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-semibold shadow-lg transition-all flex items-center justify-center gap-2 text-base"
             >
               <CheckCircle size={18} /> Got it
             </button>
 
-            <div className="grid grid-cols-2 gap-4">
-              {clickedInstance ? (
-                <>
-                  <button
-                    onClick={() =>
-                      onEdit?.(classData._id, "single", clickedInstance)
-                    }
-                    className="py-4 bg-white border-2 border-indigo-200 rounded-2xl font-semibold text-indigo-700 hover:bg-indigo-50 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Edit3 size={17} /> Edit This Occurrence
-                  </button>
-
-                  <button
-                    onClick={() =>
-                      onCancelInstance?.(classData._id, clickedInstance._id)
-                    }
-                    className="py-4 bg-rose-50 border border-rose-200 rounded-2xl font-semibold text-rose-700 hover:bg-rose-100 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Trash2 size={17} /> Cancel This Instance
-                  </button>
-
-                  <button
-                    onClick={() => onDeleteEntire(classData._id)}
-                    className="col-span-2 py-4 bg-rose-600 text-white rounded-2xl font-semibold hover:bg-rose-700 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Trash2 size={17} /> Delete Entire Series
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => onEdit?.(classData._id, "entire")}
-                    className="py-4 bg-white border-2 border-slate-200 rounded-2xl font-semibold text-slate-700 hover:border-indigo-400 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Edit3 size={17} /> Edit Series
-                  </button>
-
-                  <button
-                    onClick={() => onDeleteEntire(classData._id)}
-                    className="py-4 bg-rose-600 text-white rounded-2xl font-semibold hover:bg-rose-700 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Trash2 size={17} /> Delete Entire Series
-                  </button>
-                </>
+            {/* Action buttons group */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {/* Single-instance edit – only when clickedInstance exists */}
+              {clickedInstance && (
+                <button
+                  onClick={() =>
+                    onEdit?.(classData._id, "single", clickedInstance)
+                  }
+                  className="py-3.5 px-5 bg-indigo-50 border-2 border-indigo-300 rounded-xl font-medium text-indigo-700 hover:bg-indigo-100 transition-all flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <EditIcon size={16} /> Edit This Instance
+                </button>
               )}
+
+              {/* Edit Entire Series – always visible, neutral style */}
+              <button
+                onClick={() => onEdit?.(classData._id, "entire")}
+                className="py-3.5 px-5 bg-white border-2 border-slate-300 rounded-xl font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50 transition-all flex items-center justify-center gap-2 shadow-sm"
+              >
+                <Edit3 size={16} /> Edit Entire Series
+              </button>
+
+              {/* Cancel instance – only when clickedInstance exists */}
+              {clickedInstance && (
+                <button
+                  onClick={() =>
+                    onCancelInstance?.(classData._id, clickedInstance._id)
+                  }
+                  className="py-3.5 px-5 bg-rose-50 border-2 border-rose-300 rounded-xl font-medium text-rose-700 hover:bg-rose-100 transition-all flex items-center justify-center gap-2 shadow-sm sm:col-start-1 sm:col-end-3"
+                >
+                  <TrashIcon size={16} /> Cancel This Instance
+                </button>
+              )}
+
+              {/* Delete entire series – always visible, destructive, full width when alone */}
+              <button
+                onClick={() => onDeleteEntire(classData._id)}
+                className={` col-span-full py-3.5 px-5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-medium transition-all flex items-center justify-center gap-2 shadow-md                  `}
+              >
+                <Trash2 size={16} /> Cancel Entire Series
+              </button>
             </div>
           </div>
         </div>

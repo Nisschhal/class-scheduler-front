@@ -13,21 +13,20 @@ const ListView = ({
   onRowClick,
 }: {
   classes: any[]
-  onRowClick: (id: string) => void
+  onRowClick: (id: string, session?: any) => void
 }) => {
   // 1. Flatten and Sort all sessions
   // Change this block in your ListView.tsx
   const allSessions = classes
     .flatMap((c) =>
-      // 1. Change scheduleInstances to preGeneratedClassSessions
       c.preGeneratedClassSessions.map((inst: any, index: number) => ({
         ...inst,
         classId: c._id,
-        title: c.classTitle, // 2. Change title to classTitle
-        start: inst.sessionStartDateTime, // 3. Change start to sessionStartDateTime
-        end: inst.sessionEndDateTime, // 4. Change end to sessionEndDateTime
-        instructor: c.instructorDetails?.name || "Unknown",
-        room: c.roomDetails?.roomName || "General Room",
+        title: c.classTitle,
+        start: inst.sessionStartDateTime,
+        end: inst.sessionEndDateTime,
+        instructor: c.instructor?.name || "Unknown Instructor", // ← fixed
+        room: c.room?.roomName || "Unknown Room", // ← fixed
         type: c.recurrenceType,
         uniqueKey: `${c._id}-${index}`,
       })),
@@ -80,8 +79,8 @@ const ListView = ({
               {sessions.map((session) => (
                 <div
                   key={session.uniqueKey}
-                  onClick={() => onRowClick(session.classId)} // <--- ADD THIS CLICK HANDLER
-                  className="relative ml-6 bg-white border border-slate-200 p-5 rounded-2xl hover:shadow-md hover:border-indigo-200 transition-all group"
+                  onClick={() => onRowClick(session.classId, session)} // ← pass session object as 2nd arg
+                  className="relative ml-6 bg-white border border-slate-200 p-5 rounded-2xl hover:shadow-md hover:border-indigo-200 transition-all group cursor-pointer"
                 >
                   {/* Dot on the timeline */}
                   <div className="absolute -left-[33px] top-7 w-4 h-4 rounded-full bg-white border-4 border-indigo-500 z-10"></div>
