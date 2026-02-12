@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import ListView from "./components/ListView"
+import axios from "axios"
 import FullCalendar from "@fullcalendar/react"
 import dayGridPlugin from "@fullcalendar/daygrid"
 import timeGridPlugin from "@fullcalendar/timegrid"
@@ -12,18 +12,17 @@ import {
   MapPin,
   LayoutDashboard,
 } from "lucide-react"
-import axios from "axios"
 import { toast } from "sonner"
 import ResourcesManagement from "./components/resources/ResourcesManagement"
 import ClassDetailsModal from "./components/ClassDetailModal"
 import CreateClassModal from "./components/class/CreateClassModal"
+import ListView from "./components/ListView"
+import { format, parseISO } from "date-fns"
 
-// ── API Base ────────────────────────────────────────────────────────────────
+// ── API Base URL ─────────────────────────────────────────────────────────────
 const API_URL = "http://localhost:3001/api"
 
-// ── Main App Component ──────────────────────────────────────────────────────
 export default function App() {
-  // ── Navigation & View State ───────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<
     "schedule" | "instructors" | "rooms"
   >("schedule")
@@ -31,17 +30,21 @@ export default function App() {
     "calendar",
   )
 
-  // ── Data & UI State ────────────────────────────────────────────────────────
   const [classes, setClasses] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [selectedClass, setSelectedClass] = useState<any>(null)
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
 
-  // ── Fetch all classes on mount ─────────────────────────────────────────────
-  useEffect(() => {
-    fetchClasses()
-  }, [])
+  const [selectedClass, setSelectedClass] = useState<any>(null)
+  const [selectedInstance, setSelectedInstance] = useState<any>(null)
+
+  const [isEditMode, setIsEditMode] = useState(false)
+  const [editTarget, setEditTarget] = useState<"single" | "entire">("entire")
+  const [editSeriesId, setEditSeriesId] = useState<string | undefined>(
+    undefined,
+  )
+  const [initialEditData, setInitialEditData] = useState<any>(null)
 
   const fetchClasses = async () => {
     setLoading(true)
@@ -50,18 +53,30 @@ export default function App() {
       setClasses(res.data.data || [])
     } catch (err) {
       console.error("Failed to load classes:", err)
+      toast.error("Failed to load class schedule")
     } finally {
       setLoading(false)
     }
   }
 
-  // ── Event Handlers ─────────────────────────────────────────────────────────
+  useEffect(() => {
+    fetchClasses()
+  }, [])
+
   const handleEventClick = (info: any) => {
-    const originalId = info.event.id.split("-")[0]
-    const found = classes.find((c) => c._id === originalId)
-    if (found) {
-      setSelectedClass(found)
-      setIsDetailsModalOpen(true)
+    const [seriesId, sessionIndex] = info.event.id.split("-")
+    const foundSeries = classes.find((c) => c._id === seriesId)
+
+    if (foundSeries) {
+      const clickedSession =
+        foundSeries.preGeneratedClassSessions?.[Number(sessionIndex)]
+      if (clickedSession) {
+        setSelectedClass(foundSeries)
+        setSelectedInstance(clickedSession)
+        setIsDetailsModalOpen(true)
+      } else {
+        console.warn("Clicked session not found in array")
+      }
     }
   }
 
@@ -69,25 +84,93 @@ export default function App() {
     const found = classes.find((c) => c._id === classId)
     if (found) {
       setSelectedClass(found)
+      setSelectedInstance(null)
       setIsDetailsModalOpen(true)
     }
   }
 
-  const handleDeleteClass = async (id: string) => {
-    if (!window.confirm("Delete this class series and all its instances?"))
+  const handleDeleteEntire = async (id: string) => {
+    if (
+      !window.confirm("Delete this entire class series and all its instances?")
+    )
       return
-
     try {
       await axios.delete(`${API_URL}/classes/${id}`)
+      toast.success("Class series deleted successfully")
       setIsDetailsModalOpen(false)
       fetchClasses()
-      toast.success("Class series deleted")
     } catch (err) {
-      toast.error("Failed to delete class")
+      toast.error("Failed to delete series")
     }
   }
 
-  // ── Flatten preGeneratedClassSessions into FullCalendar events ─────────────
+  const handleCancelInstance = async (seriesId: string, sessionId: string) => {
+    if (!window.confirm("Cancel only this occurrence?")) return
+
+    console.log("Cancelling instance →", {
+      seriesId,
+      sessionId,
+      fullUrl: `${API_URL}/classes/${seriesId}/instances/${sessionId}`,
+    })
+
+    try {
+      await axios.delete(
+        `${API_URL}/classes/${seriesId}/instances/${sessionId}`,
+      )
+      toast.success("Instance cancelled successfully")
+      setIsDetailsModalOpen(false)
+      fetchClasses()
+    } catch (err: any) {
+      console.error("Cancel failed:", err.response?.data || err.message)
+      toast.error("Failed to cancel instance", {
+        description:
+          err.response?.data?.message || err.message || "Check console",
+      })
+    }
+  }
+
+  // ── FIXED: pass explicit session fields instead of overriding _id ───────────
+  const handleEditSeries = (
+    seriesId: string,
+    target: "single" | "entire",
+    session?: any,
+  ) => {
+    const series = classes.find((c) => c._id === seriesId)
+    if (!series) {
+      toast.error("Series not found")
+      return
+    }
+
+    let prefillData: any
+
+    if (target === "single" && session) {
+      prefillData = {
+        ...series, // keep full series data (title, instructor, room, recurrence etc)
+        editSessionId: session._id, // session ID for the PATCH route
+        editSessionStart: session.sessionStartDateTime, // used to calculate base date
+        editSessionEnd: session.sessionEndDateTime,
+        dailyTimeSlots: [
+          {
+            startTime24h: format(
+              parseISO(session.sessionStartDateTime),
+              "HH:mm",
+            ),
+            endTime24h: format(parseISO(session.sessionEndDateTime), "HH:mm"),
+          },
+        ],
+      }
+    } else {
+      prefillData = { ...series }
+    }
+
+    setIsEditMode(true)
+    setEditTarget(target)
+    setEditSeriesId(seriesId)
+    setInitialEditData(prefillData)
+    setIsCreateModalOpen(true)
+    setIsDetailsModalOpen(false)
+  }
+
   const calendarEvents = classes.flatMap((cls: any) => {
     if (!Array.isArray(cls.preGeneratedClassSessions)) return []
 
@@ -99,15 +182,15 @@ export default function App() {
       backgroundColor: "#4f46e5",
       borderColor: "#4f46e5",
       extendedProps: {
-        instructor: cls.instructorDetails?.name || "Unknown",
-        room: cls.roomDetails?.roomName || "Unknown",
+        instructor: cls.instructor?.name || "Unknown",
+        room: cls.room?.roomName || "Unknown",
       },
     }))
   })
 
   return (
     <div className="flex h-screen bg-slate-50 font-sans text-slate-900">
-      {/* ── Sidebar Navigation ──────────────────────────────────────────────── */}
+      {/* Sidebar Navigation */}
       <aside className="w-72 bg-white border-r border-slate-200 p-6 hidden md:flex flex-col">
         <div className="flex items-center gap-3 mb-10 px-2">
           <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200">
@@ -168,7 +251,7 @@ export default function App() {
         </div>
       </aside>
 
-      {/* ── Main Content ─────────────────────────────────────────────────────── */}
+      {/* Main Content */}
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-7xl mx-auto p-8">
           {/* Header */}
@@ -212,7 +295,10 @@ export default function App() {
                 </div>
 
                 <button
-                  onClick={() => setIsCreateModalOpen(true)}
+                  onClick={() => {
+                    setIsEditMode(false)
+                    setIsCreateModalOpen(true)
+                  }}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-2xl flex items-center gap-2 shadow-lg shadow-indigo-200 font-bold transition"
                 >
                   <Plus size={20} /> New Class
@@ -221,7 +307,6 @@ export default function App() {
             )}
           </header>
 
-          {/* Content Area */}
           {loading ? (
             <div className="flex flex-col items-center justify-center h-96 bg-white rounded-3xl border border-slate-100">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
@@ -268,127 +353,34 @@ export default function App() {
         </div>
       </main>
 
-      {/* ── Modals ───────────────────────────────────────────────────────────── */}
       <CreateClassModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={fetchClasses}
+        onClose={() => {
+          setIsCreateModalOpen(false)
+          setIsEditMode(false)
+          setEditTarget("entire")
+          setEditSeriesId(undefined)
+          setInitialEditData(null)
+        }}
+        onSuccess={() => {
+          fetchClasses()
+          toast.success(isEditMode ? "Class updated!" : "Class created!")
+        }}
+        isEditMode={isEditMode}
+        initialData={initialEditData}
+        editTarget={editTarget}
+        seriesId={editSeriesId}
       />
 
       <ClassDetailsModal
         isOpen={isDetailsModalOpen}
         onClose={() => setIsDetailsModalOpen(false)}
         classData={selectedClass}
-        onDelete={handleDeleteClass}
-        onEdit={(id) => {
-          console.log("TODO: Open edit modal for ID:", id)
-          // Later: setIsCreateModalOpen(true) + pass edit data
-        }}
+        clickedInstance={selectedInstance}
+        onDeleteEntire={handleDeleteEntire}
+        onCancelInstance={handleCancelInstance}
+        onEdit={handleEditSeries}
       />
     </div>
   )
 }
-
-// // List View Component
-// const ListView = ({ classes }: { classes: any[] }) => {
-//   // 1. Flatten the classes into individual sessions for the list
-//   const allSessions = classes.flatMap((classItem) => {
-//     // Check if scheduleInstances exists and is an array
-//     if (
-//       !classItem.scheduleInstances ||
-//       !Array.isArray(classItem.scheduleInstances)
-//     ) {
-//       return []
-//     }
-
-//     return classItem.scheduleInstances.map((session: any, index: number) => ({
-//       uniqueKey: `${classItem._id}-${index}`,
-//       title: classItem.title,
-//       instructor: classItem.instructorDetails?.name || "No Instructor",
-//       room: classItem.roomDetails?.roomName || "No Room",
-//       start: new Date(session.start),
-//       end: new Date(session.end),
-//       type: classItem.recurrenceType,
-//     }))
-//   })
-
-//   // 2. Sort sessions by date (Soonest first)
-//   const sortedSessions = allSessions.sort(
-//     (a, b) => a.start.getTime() - b.start.getTime(),
-//   )
-
-//   if (sortedSessions.length === 0) {
-//     return (
-//       <div className="text-center py-20">
-//         <div className="bg-slate-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-//           <List className="text-slate-300" size={30} />
-//         </div>
-//         <h3 className="text-slate-500 font-medium">
-//           No class sessions scheduled yet.
-//         </h3>
-//       </div>
-//     )
-//   }
-
-//   return (
-//     <div className="overflow-x-auto">
-//       <table className="w-full text-left">
-//         <thead>
-//           <tr className="border-b border-slate-100 text-xs font-bold text-slate-400 uppercase tracking-wider">
-//             <th className="px-4 py-4">Class Details</th>
-//             <th className="px-4 py-4">Instructor</th>
-//             <th className="px-4 py-4">Room</th>
-//             <th className="px-4 py-4">Date & Time</th>
-//             <th className="px-4 py-4">Frequency</th>
-//           </tr>
-//         </thead>
-//         <tbody className="divide-y divide-slate-50">
-//           {sortedSessions.map((session) => (
-//             <tr
-//               key={session.uniqueKey}
-//               className="hover:bg-slate-50/50 transition"
-//             >
-//               <td className="px-4 py-4">
-//                 <p className="font-bold text-slate-800">{session.title}</p>
-//               </td>
-//               <td className="px-4 py-4 text-slate-600 text-sm">
-//                 <div className="flex items-center gap-2">
-//                   <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-[10px] font-bold">
-//                     {session.instructor.charAt(0)}
-//                   </div>
-//                   {session.instructor}
-//                 </div>
-//               </td>
-//               <td className="px-4 py-4 text-slate-600 text-sm">
-//                 <span className="bg-slate-100 px-2 py-1 rounded text-xs font-medium">
-//                   {session.room}
-//                 </span>
-//               </td>
-//               <td className="px-4 py-4 text-slate-600 text-sm">
-//                 <p className="font-medium text-slate-700">
-//                   {format(session.start, "EEEE, MMM d")}
-//                 </p>
-//                 <p className="text-xs text-slate-400">
-//                   {format(session.start, "h:mm a")} -{" "}
-//                   {format(session.end, "h:mm a")}
-//                 </p>
-//               </td>
-//               <td className="px-4 py-4">
-//                 <span
-//                   className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
-//                     session.type === "none"
-//                       ? "bg-slate-100 text-slate-500"
-//                       : "bg-green-100 text-green-600"
-//                   }`}
-//                 >
-//                   {session.type}
-//                 </span>
-//               </td>
-//             </tr>
-//           ))}
-//         </tbody>
-//       </table>
-//     </div>
-//   )
-// }
-// export default App

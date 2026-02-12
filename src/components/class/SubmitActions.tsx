@@ -5,11 +5,13 @@ import { ArrowRight } from "lucide-react"
 interface SubmitActionsProps {
   loading: boolean
   onClose: () => void
+  isEditMode: boolean
 }
 
 export default function SubmitActions({
   loading,
   onClose,
+  isEditMode,
 }: SubmitActionsProps) {
   return (
     <div className="flex gap-4 pt-6 border-t border-slate-100 mt-8">
@@ -29,10 +31,11 @@ export default function SubmitActions({
         }`}
       >
         {loading ? (
-          <>Validating…</>
+          <>Processing…</>
         ) : (
           <>
-            Create Series <ArrowRight size={16} />
+            {isEditMode ? "Save Changes" : "Create Series"}{" "}
+            <ArrowRight size={16} />
           </>
         )}
       </button>
