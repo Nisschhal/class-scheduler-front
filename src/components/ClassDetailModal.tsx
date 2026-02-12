@@ -61,6 +61,8 @@ export default function ClassDetailsModal({
       ? format(parseISO(firstSession.sessionStartDateTime), "MMM d, yyyy")
       : format(new Date(classData.seriesStartDate), "MMM d, yyyy")
 
+  const isRecurring = classData.recurrenceType !== "none"
+
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-200/70">
@@ -151,8 +153,8 @@ export default function ClassDetailsModal({
 
             {/* Action buttons group */}
             <div className="grid gap-3 sm:grid-cols-2">
-              {/* Single-instance edit – only when clickedInstance exists */}
-              {clickedInstance && (
+              {/* 1. Edit Single Instance */}
+              {clickedInstance && isRecurring && (
                 <button
                   onClick={() =>
                     onEdit?.(classData._id, "single", clickedInstance)
@@ -163,30 +165,31 @@ export default function ClassDetailsModal({
                 </button>
               )}
 
-              {/* Edit Entire Series – always visible, neutral style */}
+              {/* 2. Edit Entire Series */}
               <button
                 onClick={() => onEdit?.(classData._id, "entire")}
-                className="py-3.5 px-5 bg-white border-2 border-slate-300 rounded-xl font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50 transition-all flex items-center justify-center gap-2 shadow-sm"
+                className={`py-3.5 px-5 bg-white border-2 border-slate-300 rounded-xl font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50 transition-all flex items-center justify-center gap-2 shadow-sm 
+      ${!clickedInstance || !isRecurring ? "sm:col-span-2" : ""}`}
               >
                 <Edit3 size={16} /> Edit Entire Series
               </button>
 
-              {/* Cancel instance – only when clickedInstance exists */}
-              {clickedInstance && (
+              {/* 3. Cancel This Instance */}
+              {clickedInstance && isRecurring && (
                 <button
                   onClick={() =>
                     onCancelInstance?.(classData._id, clickedInstance._id)
                   }
-                  className="py-3.5 px-5 bg-rose-50 border-2 border-rose-300 rounded-xl font-medium text-rose-700 hover:bg-rose-100 transition-all flex items-center justify-center gap-2 shadow-sm sm:col-start-1 sm:col-end-3"
+                  className="py-3.5 px-5 bg-rose-50 border-2 border-rose-300 rounded-xl font-medium text-rose-700 hover:bg-rose-100 transition-all flex items-center justify-center gap-2 shadow-sm sm:col-span-2"
                 >
                   <TrashIcon size={16} /> Cancel This Instance
                 </button>
               )}
 
-              {/* Delete entire series – always visible, destructive, full width when alone */}
+              {/* 4. Cancel Entire Series */}
               <button
                 onClick={() => onDeleteEntire(classData._id)}
-                className={` col-span-full py-3.5 px-5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-medium transition-all flex items-center justify-center gap-2 shadow-md                  `}
+                className="sm:col-span-2 py-3.5 px-5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-medium transition-all flex items-center justify-center gap-2 shadow-md"
               >
                 <Trash2 size={16} /> Cancel Entire Series
               </button>
