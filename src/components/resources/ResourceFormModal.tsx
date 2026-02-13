@@ -51,6 +51,7 @@ export default function ResourceFormModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
 
+    console.log("Submitting form with data:", formData)
     // Optional: Final validation before save (e.g. capacity must be positive)
     if (type === "rooms" && roomSubTab !== "types") {
       const capacity = Number(formData.seatingCapacity)
@@ -65,7 +66,6 @@ export default function ResourceFormModal({
 
   // Handle capacity change: prevent negative / zero values
   const handleCapacityChange = (value: string) => {
-    // Allow empty string (during typing), otherwise force >= 1
     if (value === "") {
       setFormData({ ...formData, seatingCapacity: "" })
       return
@@ -73,10 +73,10 @@ export default function ResourceFormModal({
 
     const num = Number(value)
     if (!isNaN(num)) {
-      // Clamp to minimum 1
+      // Store as number, clamp to >= 1
       setFormData({
         ...formData,
-        seatingCapacity: Math.max(1, num).toString(),
+        seatingCapacity: Math.max(1, num), // ← number, not string!
       })
     }
   }
