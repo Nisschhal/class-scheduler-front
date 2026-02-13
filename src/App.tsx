@@ -207,15 +207,6 @@ export default function App() {
 
   return (
     <div className="flex h-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
-      {/* Mobile Hamburger Menu Button */}
-      <button
-        className="menu-btn fixed top-4 left-4 z-50 md:hidden bg-white p-3 rounded-full shadow-lg text-slate-700 hover:bg-slate-100 transition"
-        onClick={toggleSidebar}
-        aria-label="Toggle menu"
-      >
-        {isSidebarOpen ? <CloseIcon size={24} /> : <Menu size={24} />}
-      </button>
-
       {/* Sidebar */}
       <aside
         className={`sidebar fixed md:static inset-y-0 left-0 z-40 w-72 bg-white border-r border-slate-200 p-6 transform transition-transform duration-300 ease-in-out md:translate-x-0 ${

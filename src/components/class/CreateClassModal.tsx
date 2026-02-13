@@ -203,6 +203,7 @@ export default function CreateClassModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    console.log("Submitting form with data:", JSON.stringify(formData, null, 2))
 
     try {
       if (isEditMode && seriesId) {
