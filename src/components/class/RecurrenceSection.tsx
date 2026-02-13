@@ -1,5 +1,5 @@
-// src/components/CreateClassModal/RecurrenceSection.tsx
 import React from "react"
+import { addDays } from "date-fns"
 
 interface RecurrenceSectionProps {
   formData: any
@@ -10,6 +10,29 @@ export default function RecurrenceSection({
   formData,
   setFormData,
 }: RecurrenceSectionProps) {
+  // Helper to get suggested minimum end date
+  const getSuggestedEnd = (start: string) => {
+    if (!start) return ""
+    const startDate = new Date(start)
+
+    if (formData.recurrenceType === "daily") {
+      return addDays(startDate, 4).toISOString().split("T")[0] // 5 days total
+    }
+    if (
+      formData.recurrenceType === "weekly" ||
+      (formData.recurrenceType === "custom" &&
+        formData.customMode === "pattern")
+    ) {
+      return addDays(startDate, 28).toISOString().split("T")[0] // ~4 weeks
+    }
+    if (formData.recurrenceType === "monthly") {
+      return addDays(startDate, 90).toISOString().split("T")[0] // ~3 months
+    }
+    return ""
+  }
+
+  const suggestedEnd = getSuggestedEnd(formData.seriesStartDate)
+
   return (
     <section className="bg-slate-50/70 p-7 rounded-3xl border border-slate-200 space-y-7">
       {/* Recurrence Type Buttons */}
@@ -48,11 +71,12 @@ export default function RecurrenceSection({
             onChange={(e) =>
               setFormData({ ...formData, seriesStartDate: e.target.value })
             }
+            min={new Date().toISOString().split("T")[0]} // optional: no past
             className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200/50 font-medium"
           />
         </div>
 
-        {/* End date hidden for none and custom-manual */}
+        {/* End date: hide for "none" and custom-manual */}
         {formData.recurrenceType !== "none" &&
           !(
             formData.recurrenceType === "custom" &&
@@ -60,20 +84,46 @@ export default function RecurrenceSection({
           ) && (
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-2">
-                Ends
+                Ends (optional)
               </label>
               <input
                 type="date"
-                required
                 value={formData.seriesEndDate}
                 onChange={(e) =>
                   setFormData({ ...formData, seriesEndDate: e.target.value })
                 }
-                className="w-full px-5 py-3.5 rounded-2xl border border-indigo-300 bg-indigo-50/30 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-200/50 font-medium text-indigo-700"
+                min={formData.seriesStartDate || ""}
+                className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200/50 font-medium"
               />
             </div>
           )}
       </div>
+
+      {/* Helper text for recommended range */}
+      {formData.seriesStartDate && formData.recurrenceType !== "none" && (
+        <p className="text-xs text-slate-500">
+          {formData.recurrenceType === "daily"
+            ? "Default range: 5 days (today + 4 more days)"
+            : formData.recurrenceType === "weekly" ||
+                (formData.recurrenceType === "custom" &&
+                  formData.customMode === "pattern")
+              ? "Recommended: at least 4 weeks for weekly pattern"
+              : formData.recurrenceType === "monthly"
+                ? "Recommended: at least 3 months for monthly pattern"
+                : ""}
+          {suggestedEnd && formData.seriesEndDate === "" && (
+            <button
+              type="button"
+              onClick={() =>
+                setFormData({ ...formData, seriesEndDate: suggestedEnd })
+              }
+              className="ml-2 text-indigo-600 hover:underline text-xs font-medium"
+            >
+              Apply suggested end date
+            </button>
+          )}
+        </p>
+      )}
 
       {/* Custom Mode Toggle */}
       {formData.recurrenceType === "custom" && (

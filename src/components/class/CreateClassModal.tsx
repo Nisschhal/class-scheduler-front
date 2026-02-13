@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useCallback } from "react"
 import axios from "axios"
 import { toast } from "sonner"
 import { X } from "lucide-react"
-import { format, parseISO } from "date-fns"
+import { format, parseISO, addDays } from "date-fns"
 
 // Sub-components
 import BasicInfoSection from "./BasicInfoSection"
@@ -11,18 +11,33 @@ import CustomManualSection from "./CustomManualSection"
 import CustomPatternSection from "./CustomPatternSection"
 import TimeSlotsSection from "./TimeSlotsSection"
 import SubmitActions from "./SubmitActions"
+import { API_BASE_URL } from "@/App"
 
 interface CreateClassModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
   isEditMode?: boolean
-  initialData?: any // Should contain editSessionId, editSessionStart, editSessionEnd for single edits
+  initialData?: any
   editTarget?: "single" | "entire"
   seriesId?: string
 }
 
-const API_URL = "http://localhost:3001/api"
+// Define default form state once (DRY)
+const defaultFormData = {
+  classTitle: "",
+  assignedInstructor: "",
+  assignedRoom: "",
+  recurrenceType: "none",
+  seriesStartDate: new Date().toISOString().split("T")[0],
+  seriesEndDate: "",
+  selectedWeekdays: [] as number[],
+  selectedMonthDays: [] as number[],
+  dailyTimeSlots: [{ startTime24h: "09:00", endTime24h: "10:00" }],
+  manuallyChosenDates: [] as string[],
+  customMode: "manual" as "manual" | "pattern",
+  repeatEveryXWeeksOrDays: 1,
+}
 
 export default function CreateClassModal({
   isOpen,
@@ -35,110 +50,156 @@ export default function CreateClassModal({
 }: CreateClassModalProps) {
   const [meta, setMeta] = useState({ instructors: [], rooms: [] })
   const [loading, setLoading] = useState(false)
+  const [formData, setFormData] = useState(defaultFormData)
 
-  const [formData, setFormData] = useState({
-    classTitle: "",
-    assignedInstructor: "",
-    assignedRoom: "",
-    recurrenceType: "none",
-    seriesStartDate: new Date().toISOString().split("T")[0],
-    seriesEndDate: "",
-    selectedWeekdays: [] as number[],
-    selectedMonthDays: [] as number[],
-    dailyTimeSlots: [{ startTime24h: "09:00", endTime24h: "10:00" }],
-    manuallyChosenDates: [] as string[],
-    customMode: "manual" as "manual" | "pattern",
-    repeatEveryXWeeksOrDays: 1,
-  })
-
-  // 1. Prefill logic
+  // Reset form when modal opens in CREATE mode
   useEffect(() => {
     if (!isOpen) return
+    if (!isEditMode) {
+      setFormData({ ...defaultFormData })
+    }
+  }, [isOpen, isEditMode])
 
-    if (isEditMode && initialData) {
-      // Logic for Single Instance Detach
-      if (editTarget === "single") {
-        const sessionStart = parseISO(initialData.editSessionStart)
-        const sessionEnd = parseISO(initialData.editSessionEnd)
+  // Set default date range based on recurrence type (only in create mode)
+  useEffect(() => {
+    if (!isOpen || isEditMode || !formData.seriesStartDate) return
 
-        setFormData({
-          classTitle: initialData.classTitle || "",
-          assignedInstructor:
-            initialData.assignedInstructor?._id ||
-            initialData.assignedInstructor ||
-            "",
-          assignedRoom:
-            initialData.assignedRoom?._id || initialData.assignedRoom || "",
-          recurrenceType: "none", // Forced to none because we are detaching
-          seriesStartDate: format(sessionStart, "yyyy-MM-dd"),
-          seriesEndDate: format(sessionEnd, "yyyy-MM-dd"),
-          selectedWeekdays: [],
-          selectedMonthDays: [],
-          // We take the specific time of this session instance
-          dailyTimeSlots: [
-            {
-              startTime24h: format(sessionStart, "HH:mm"),
-              endTime24h: format(sessionEnd, "HH:mm"),
-            },
-          ],
-          manuallyChosenDates: [],
-          customMode: "manual",
-          repeatEveryXWeeksOrDays: 1,
-        })
-      }
-      // Logic for Entire Series Update
-      else {
-        setFormData({
-          classTitle: initialData.classTitle || "",
-          assignedInstructor:
-            initialData.assignedInstructor?._id ||
-            initialData.assignedInstructor ||
-            "",
-          assignedRoom:
-            initialData.assignedRoom?._id || initialData.assignedRoom || "",
-          recurrenceType: initialData.recurrenceType || "none",
-          seriesStartDate: format(
-            new Date(initialData.seriesStartDate),
-            "yyyy-MM-dd",
-          ),
-          seriesEndDate: initialData.seriesEndDate
-            ? format(new Date(initialData.seriesEndDate), "yyyy-MM-dd")
-            : "",
-          selectedWeekdays: initialData.selectedWeekdays || [],
-          selectedMonthDays: initialData.selectedMonthDays || [],
-          dailyTimeSlots: initialData.dailyTimeSlots || [
-            { startTime24h: "09:00", endTime24h: "10:00" },
-          ],
-          manuallyChosenDates: initialData.manuallyChosenDates || [],
-          customMode:
-            initialData.manuallyChosenDates?.length > 0 ? "manual" : "pattern",
-          repeatEveryXWeeksOrDays: initialData.repeatEveryXWeeksOrDays || 1,
-        })
-      }
+    const start = formData.seriesStartDate
+    let suggestedEnd = ""
+
+    if (formData.recurrenceType === "daily") {
+      // Default: 5 days total (today + 4 more days)
+      suggestedEnd = addDays(new Date(start), 4).toISOString().split("T")[0]
+    } else if (
+      formData.recurrenceType === "weekly" ||
+      (formData.recurrenceType === "custom" &&
+        formData.customMode === "pattern")
+    ) {
+      // Default: 4 weeks (28 days)
+      suggestedEnd = addDays(new Date(start), 28).toISOString().split("T")[0]
+    } else if (formData.recurrenceType === "monthly") {
+      // Default: 3 months (~90 days)
+      suggestedEnd = addDays(new Date(start), 90).toISOString().split("T")[0]
+    }
+
+    // Only update if end date is empty or too short
+    if (!formData.seriesEndDate || formData.seriesEndDate < suggestedEnd) {
+      setFormData((prev) => ({
+        ...prev,
+        seriesEndDate: suggestedEnd,
+      }))
+    }
+  }, [
+    isOpen,
+    isEditMode,
+    formData.recurrenceType,
+    formData.customMode,
+    formData.seriesStartDate,
+    formData.seriesEndDate,
+  ])
+
+  // Prefill for EDIT mode
+  useEffect(() => {
+    if (!isOpen || !isEditMode || !initialData) return
+
+    if (editTarget === "single") {
+      const sessionStart = parseISO(initialData.editSessionStart)
+      const sessionEnd = parseISO(initialData.editSessionEnd)
+
+      setFormData({
+        ...defaultFormData,
+        classTitle: initialData.classTitle || "",
+        assignedInstructor:
+          initialData.assignedInstructor?._id ||
+          initialData.assignedInstructor ||
+          "",
+        assignedRoom:
+          initialData.assignedRoom?._id || initialData.assignedRoom || "",
+        recurrenceType: "none",
+        seriesStartDate: format(sessionStart, "yyyy-MM-dd"),
+        seriesEndDate: format(sessionEnd, "yyyy-MM-dd"),
+        dailyTimeSlots: [
+          {
+            startTime24h: format(sessionStart, "HH:mm"),
+            endTime24h: format(sessionEnd, "HH:mm"),
+          },
+        ],
+        customMode: "manual",
+      })
+    } else {
+      setFormData({
+        ...defaultFormData,
+        classTitle: initialData.classTitle || "",
+        assignedInstructor:
+          initialData.assignedInstructor?._id ||
+          initialData.assignedInstructor ||
+          "",
+        assignedRoom:
+          initialData.assignedRoom?._id || initialData.assignedRoom || "",
+        recurrenceType: initialData.recurrenceType || "none",
+        seriesStartDate: format(
+          new Date(initialData.seriesStartDate),
+          "yyyy-MM-dd",
+        ),
+        seriesEndDate: initialData.seriesEndDate
+          ? format(new Date(initialData.seriesEndDate), "yyyy-MM-dd")
+          : "",
+        selectedWeekdays: initialData.selectedWeekdays || [],
+        selectedMonthDays: initialData.selectedMonthDays || [],
+        dailyTimeSlots:
+          initialData.dailyTimeSlots?.length > 0
+            ? initialData.dailyTimeSlots
+            : [{ startTime24h: "09:00", endTime24h: "10:00" }],
+        manuallyChosenDates: initialData.manuallyChosenDates || [],
+        customMode:
+          initialData.manuallyChosenDates?.length > 0 ? "manual" : "pattern",
+        repeatEveryXWeeksOrDays: initialData.repeatEveryXWeeksOrDays || 1,
+      })
     }
   }, [isOpen, isEditMode, initialData, editTarget])
 
-  // 2. Load Instructors/Rooms
+  // Load instructors/rooms
   useEffect(() => {
     if (!isOpen) return
+
     const loadData = async () => {
       try {
         const [instRes, roomRes] = await Promise.all([
-          axios.get(`${API_URL}/instructors`),
-          axios.get(`${API_URL}/rooms/physical`),
+          axios.get(`${API_BASE_URL}/instructors`),
+          axios.get(`${API_BASE_URL}/rooms/physical`),
         ])
         setMeta({
           instructors: instRes.data.data || [],
           rooms: roomRes.data.data || [],
         })
       } catch (err) {
-        toast.error("Metadata load failed")
+        toast.error("Failed to load instructors/rooms")
       }
     }
     loadData()
   }, [isOpen])
 
-  // 3. Form Submission
+  // Handle Esc key to close modal
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen && !loading) {
+        e.preventDefault()
+        onClose()
+      }
+    },
+    [isOpen, loading, onClose],
+  )
+
+  useEffect(() => {
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown)
+    }
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [isOpen, handleKeyDown])
+
+  // Form submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -146,18 +207,13 @@ export default function CreateClassModal({
     try {
       if (isEditMode && seriesId) {
         if (editTarget === "single") {
-          /**
-           * DETACH STRATEGY
-           * Endpoint: PATCH /classes/:seriesId/instances/:sessionId
-           */
           const sessionId = initialData?.editSessionId
-          const timeSlot = formData.dailyTimeSlots[0] // Only one slot allowed for single instance
+          const timeSlot = formData.dailyTimeSlots[0]
 
-          // Construct ISO strings from Date + Time inputs
           const newStart = `${formData.seriesStartDate}T${timeSlot.startTime24h}:00`
           const newEnd = `${formData.seriesStartDate}T${timeSlot.endTime24h}:00`
 
-          const detachPayload = {
+          const payload = {
             classTitle: formData.classTitle,
             assignedInstructor: formData.assignedInstructor,
             assignedRoom: formData.assignedRoom,
@@ -167,20 +223,21 @@ export default function CreateClassModal({
           }
 
           await axios.patch(
-            `${API_URL}/classes/${seriesId}/instances/${sessionId}`,
-            detachPayload,
+            `${API_BASE_URL}/classes/${seriesId}/instances/${sessionId}`,
+            payload,
           )
-          toast.success("Session detached and updated successfully")
+          toast.success("Session detached and updated")
         } else {
-          // BULK UPDATE STRATEGY
-          await axios.put(`${API_URL}/classes/${seriesId}`, formData)
+          await axios.put(`${API_BASE_URL}/classes/${seriesId}`, formData)
           toast.success("Series updated")
         }
       } else {
-        // CREATE STRATEGY
-        await axios.post(`${API_URL}/classes`, formData)
+        await axios.post(`${API_BASE_URL}/classes`, formData)
         toast.success("New series scheduled")
       }
+
+      // Reset form after success
+      setFormData({ ...defaultFormData })
 
       onSuccess()
       onClose()
@@ -216,25 +273,24 @@ export default function CreateClassModal({
           <button
             onClick={onClose}
             className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+            aria-label="Close modal"
           >
             <X size={24} className="text-slate-400" />
           </button>
         </div>
-
         <form
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar"
         >
-          {/* 1. Core Info */}
           <BasicInfoSection
             formData={formData}
             setFormData={setFormData}
             meta={meta}
           />
 
-          {/* 2. Recurrence (HIDE if editing single instance) */}
           {editTarget === "entire" && (
             <div className="space-y-8 pt-4 border-t border-slate-50">
+              {/* RecurrenceSection now includes dates */}
               <RecurrenceSection
                 formData={formData}
                 setFormData={setFormData}
@@ -249,6 +305,7 @@ export default function CreateClassModal({
                 )}
 
               {(formData.recurrenceType === "weekly" ||
+                formData.recurrenceType === "monthly" ||
                 (formData.recurrenceType === "custom" &&
                   formData.customMode === "pattern")) && (
                 <CustomPatternSection
@@ -259,29 +316,13 @@ export default function CreateClassModal({
             </div>
           )}
 
-          {/* 3. Date Selection */}
-          <div className="space-y-3">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
-              {editTarget === "single" ? "Event Date" : "Start Date"}
-            </label>
-            <input
-              type="date"
-              className="w-full border-2 border-slate-100 p-4 rounded-2xl font-bold focus:border-indigo-500 outline-none transition-all"
-              value={formData.seriesStartDate}
-              onChange={(e) =>
-                setFormData({ ...formData, seriesStartDate: e.target.value })
-              }
-            />
-          </div>
-
-          {/* 4. Time Slots (Restrict to 1 if single edit) */}
+          {/* Time Slots (no date inputs here anymore) */}
           <TimeSlotsSection
             formData={formData}
             setFormData={setFormData}
             allowMultiple={editTarget === "entire"}
           />
 
-          {/* 5. Footer Buttons */}
           <SubmitActions
             loading={loading}
             onClose={onClose}

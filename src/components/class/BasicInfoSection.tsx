@@ -1,4 +1,3 @@
-// src/components/CreateClassModal/BasicInfoSection.tsx
 import React from "react"
 
 interface BasicInfoSectionProps {

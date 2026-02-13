@@ -1,4 +1,3 @@
-// src/components/CreateClassModal/CustomManualSection.tsx
 import React from "react"
 import DatePicker from "react-multi-date-picker"
 import "react-multi-date-picker/styles/colors/teal.css"

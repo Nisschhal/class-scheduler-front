@@ -1,5 +1,4 @@
-// src/components/ResourcesManagement/ResourceFormModal.tsx
-import React from "react"
+import React, { useState, useEffect, useCallback } from "react"
 import { ArrowRight, X } from "lucide-react"
 import Input from "./Input"
 
@@ -20,7 +19,7 @@ export default function ResourceFormModal({
   onSave,
   onClose,
 }: ResourceFormModalProps) {
-  const [formData, setFormData] = React.useState(
+  const [formData, setFormData] = useState(
     initialData || {
       name: "",
       email: "",
@@ -31,9 +30,55 @@ export default function ResourceFormModal({
     },
   )
 
+  // Handle Esc key to close modal
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault()
+        onClose()
+      }
+    },
+    [onClose],
+  )
+
+  useEffect(() => {
+    window.addEventListener("keydown", handleKeyDown)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [handleKeyDown])
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+
+    // Optional: Final validation before save (e.g. capacity must be positive)
+    if (type === "rooms" && roomSubTab !== "types") {
+      const capacity = Number(formData.seatingCapacity)
+      if (isNaN(capacity) || capacity < 1) {
+        alert("Seating capacity must be at least 1")
+        return
+      }
+    }
+
     onSave(formData)
+  }
+
+  // Handle capacity change: prevent negative / zero values
+  const handleCapacityChange = (value: string) => {
+    // Allow empty string (during typing), otherwise force >= 1
+    if (value === "") {
+      setFormData({ ...formData, seatingCapacity: "" })
+      return
+    }
+
+    const num = Number(value)
+    if (!isNaN(num)) {
+      // Clamp to minimum 1
+      setFormData({
+        ...formData,
+        seatingCapacity: Math.max(1, num).toString(),
+      })
+    }
   }
 
   return (
@@ -52,6 +97,7 @@ export default function ResourceFormModal({
           <button
             onClick={onClose}
             className="text-slate-300 hover:text-slate-900 transition-colors"
+            aria-label="Close modal"
           >
             <X size={24} />
           </button>
@@ -126,10 +172,10 @@ export default function ResourceFormModal({
               <Input
                 label="Seating Capacity"
                 type="number"
-                value={formData.seatingCapacity || ""}
-                onChange={(v: string) =>
-                  setFormData({ ...formData, seatingCapacity: Number(v) })
-                }
+                min="1" // HTML5 min attribute
+                step="1" // increment by 1
+                value={formData.seatingCapacity}
+                onChange={handleCapacityChange} // custom handler to prevent negatives
                 placeholder="20"
               />
             </>

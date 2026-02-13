@@ -1,5 +1,4 @@
-import React from "react"
-import { format, isToday, isTomorrow, isSameDay } from "date-fns"
+import { format, isToday, isTomorrow } from "date-fns"
 import {
   Clock,
   MapPin,

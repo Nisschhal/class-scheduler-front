@@ -1,5 +1,3 @@
-// src/components/ResourcesManagement/ResourceGrid.tsx
-import React from "react"
 import { Edit3, Layers, MapPin, Trash2, User } from "lucide-react"
 
 interface ResourceGridProps {

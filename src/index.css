@@ -4,35 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* FullCalendar Modern Overrides */
-.fc {
-  --fc-border-color: #f1f5f9;
-  --fc-button-bg-color: #4f46e5;
-  --fc-button-border-color: #4f46e5;
-  --fc-button-hover-bg-color: #4338ca;
-  --fc-today-bg-color: #f8fafc;
-}
-
-.fc .fc-toolbar-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1e293b;
-}
-
-.fc .fc-button-primary {
-  border-radius: 8px;
-  text-transform: capitalize;
-  font-weight: 500;
-}
-
-.fc-event {
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 6px;
-  border: none;
-  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.1);
-}
-
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -152,36 +123,48 @@
   }
 }
 
-/* styles/globals.css or component scoped */
-.rmdp-container {
-  width: 100% !important;
+/* --- FullCalendar Modern Overrides --- */
+.fc {
+  --fc-border-color: #f1f5f9;
+  --fc-button-bg-color: #4f46e5;
+  --fc-button-border-color: #4f46e5;
+  --fc-button-hover-bg-color: #4338ca;
+  --fc-today-bg-color: #f8fafc;
 }
 
-.rmdp-input {
-  width: 100% !important;
-  padding: 14px 20px !important;
-  border-radius: 1rem !important;
-  border: 1px solid #e2e8f0 !important;
-  font-weight: 500 !important;
-}
-
-.rmdp-input:focus {
-  border-color: #6366f1 !important;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
-}
-
-/* In your global CSS or component */
-.fc-event {
-  border: none !important;
-  border-radius: 8px !important;
-  overflow: hidden;
-}
-
+/* Force solid background for ALL views (Month, Week, Day) */
+.fc-v-event,
+.fc-h-event,
+.fc-daygrid-event,
 .fc-timegrid-event {
-  background-color: #4f46e5 !important; /* indigo-600 */
+  background-color: #4f46e5 !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 2px 4px !important;
+  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.1);
+}
+
+/* Text color fix */
+.fc-event-main,
+.fc-event-title,
+.fc-event-time {
   color: white !important;
 }
 
-.fc-timegrid-event:hover {
-  filter: brightness(1.1);
+/* Past events styling - applied via eventClassNames in JS */
+.event-past {
+  opacity: 0.5 !important;
+  filter: grayscale(80%) !important;
+}
+
+/* Toolbar Title Styling */
+.fc .fc-toolbar-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+/* Tooltip/Dot fix for Month view */
+.fc-daygrid-event-dot {
+  display: none !important; /* Hide the little dot since we are using blocks */
 }

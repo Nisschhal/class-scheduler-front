@@ -1,5 +1,4 @@
-// src/components/ResourcesManagement/ResourcesManagement.tsx
-import React, { useState, useEffect } from "react"
+import { useState, useEffect } from "react"
 import axios from "axios"
 import { toast } from "sonner"
 import ResourceHeader from "./ResourceHeader"

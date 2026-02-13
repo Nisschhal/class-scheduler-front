@@ -1,5 +1,3 @@
-// src/components/ResourcesManagement/ResourceHeader.tsx
-import React from "react"
 import { Plus } from "lucide-react"
 
 interface ResourceHeaderProps {

@@ -1,5 +1,3 @@
-// src/components/CreateClassModal/SubmitActions.tsx
-import React from "react"
 import { ArrowRight } from "lucide-react"
 
 interface SubmitActionsProps {
